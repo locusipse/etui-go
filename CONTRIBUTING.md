@@ -1,7 +1,7 @@
 # Contributing to etui-go
 
 The organization's code of conduct and security policy apply; GitHub links
-them from this repository once it is public.
+them from this repository.
 
 ## Prerequisites
 

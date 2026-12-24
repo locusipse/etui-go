@@ -7,8 +7,8 @@ Guidance for agents working in etui-go.
 A Go module for terminal interfaces: one look and a run screen that follows a
 long-running run and asks the person when it needs an answer. It knows nothing
 about what a run does: the program that uses it gives a source of run events
-and a place to send answers. The repository is meant to become public, so it
-names no private repository, plan or internal ID.
+and a place to send answers. The repository is public, so it names
+no private repository, plan or internal ID.
 
 ## Context routing
 
