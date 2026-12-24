@@ -78,16 +78,7 @@ func (s *screen) compose() string {
 	}
 	foot[len(foot)-1].text = s.hint()
 
-	all := slices.Concat(head, body, foot)
-	all = all[:min(len(all), h)]
-	out := make([]string, len(all))
-	for i, line := range all {
-		out[i] = text.Cut(line.text, w)
-		if line.style != nil {
-			out[i] = line.style(out[i])
-		}
-	}
-	return strings.Join(out, "\n")
+	return paint(slices.Concat(head, body, foot), w, h)
 }
 
 func (s *screen) head() []styled {
@@ -195,18 +186,12 @@ func (s *screen) prompt(width, height int) []styled {
 		return out
 	}
 	s.page = room
-	// Lines wrapped for another width do not continue from what was shown, so
-	// an approval not yet read starts from the top again.
-	if p.Kind == Approval && !r.read && width != r.width {
-		r.scroll, r.movedAt = 0, s.clock.Now()
-	}
-	r.width = width
+	r.wrapped(s.clock.Now(), width, p.Kind == Approval)
 	if r.follow {
 		r.scroll = max(min(r.scroll, from), to-room)
 		r.follow = false
 	}
-	r.scroll = max(0, min(r.scroll, len(lines)-room))
-	end := min(r.scroll+room, len(lines))
+	end := r.fit(len(lines), room)
 	out = append(out, lines[r.scroll:end]...)
 	// An approval that states nothing is never read, so never approved.
 	if end == len(lines) && (p.Kind != Approval || states(p.Text)) {

@@ -7,7 +7,6 @@ import (
 	"io"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -43,11 +42,8 @@ type reply struct {
 	decision Decision
 	choice   int // -1 while none is chosen
 	follow   bool
-	scroll   int
-	read     bool // the end of the text has been on the screen
-	width    int  // cells the text was last wrapped for
+	pager    // of the prompt's text
 	shownAt  time.Time
-	movedAt  time.Time // the text last scrolled
 	refusal  string
 }
 
@@ -259,12 +255,7 @@ func (s *screen) ready() bool {
 	if s.front() == nil || !s.roomy || s.reply.stage == sending {
 		return false
 	}
-	now := s.clock.Now()
-	if now.Sub(s.reply.shownAt) < armDelay {
-		s.reply.shownAt = now
-		return false
-	}
-	return true
+	return quiet(s.clock.Now(), &s.reply.shownAt)
 }
 
 // key handles a key press and reports whether the person leaves.
@@ -272,10 +263,7 @@ func (s *screen) key(k tea.KeyPressMsg) bool {
 	name := k.String()
 	// A "q" meant for a field that has just gone is not a wish to leave. As
 	// for a prompt, each key starts the wait again.
-	stray := false
-	if now := s.clock.Now(); now.Sub(s.fieldGone) < armDelay {
-		s.fieldGone, stray = now, true
-	}
+	stray := !quiet(s.clock.Now(), &s.fieldGone)
 	if name == "ctrl+c" || name == "q" && !stray && !s.typing() {
 		s.left = true
 		s.unsure = s.reply.stage == sending
@@ -322,13 +310,7 @@ func (s *screen) key(k tea.KeyPressMsg) bool {
 }
 
 func (s *screen) scroll(p *pending, step int) {
-	r := &s.reply
-	now := s.clock.Now()
-	if p.Kind == Approval && !r.read && now.Sub(r.movedAt) < drawDelay {
-		return
-	}
-	r.scroll += step
-	r.movedAt = now
+	s.reply.move(s.clock.Now(), step, p.Kind == Approval)
 }
 
 func (s *screen) questionKey(p *pending, k tea.KeyPressMsg) {
@@ -404,29 +386,10 @@ func runScreen(ctx context.Context, src Source, opts Options) (Outcome, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	var (
-		wg      sync.WaitGroup
-		program *tea.Program
-		failed  = make(chan error, 1)
-	)
-	// spawn runs f, which calls the source. A panic there would end the process
-	// with the terminal as the screen left it, so it ends the program instead.
-	spawn := func(f func()) {
-		wg.Go(func() {
-			defer func() {
-				if v := recover(); v != nil {
-					select {
-					case failed <- fmt.Errorf("etui: the source panicked: %s", oneLine(fmt.Sprint(v))):
-					default:
-					}
-					cancel()
-				}
-			}()
-			f()
-		})
-	}
+	var program *tea.Program
+	t := newTasks(cancel)
 	model := newScreen(opts, func(a Answer) {
-		spawn(func() {
+		t.spawn(func() {
 			c, done := context.WithTimeout(ctx, answerTimeout)
 			defer done()
 			program.Send(answeredMsg{id: a.PromptID, err: src.Answer(c, a)})
@@ -435,33 +398,14 @@ func runScreen(ctx context.Context, src Source, opts Options) (Outcome, error) {
 	program = tea.NewProgram(model,
 		tea.WithContext(ctx), tea.WithInput(opts.In), tea.WithOutput(opts.Out))
 
-	spawn(func() {
+	t.spawn(func() {
 		follow(ctx, src, opts.clock, func(msg any) { program.Send(msg) })
 	})
-	wg.Go(func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-opts.clock.After(tickEvery):
-				program.Send(tickMsg{})
-			}
-		}
-	})
+	t.tick(ctx, opts.clock, program)
 
-	stop := func() {
-		cancel()
-		wg.Wait()
-	}
-	defer stop() // also when the program panics on this goroutine
-	_, err := program.Run()
-	cancelled := ctx.Err() // nil unless cancelled before stop
-	stop()
-
-	select {
-	case perr := <-failed:
+	err, cancelled, perr := t.drive(ctx, program)
+	if perr != nil {
 		return model.run.outcome(false), perr
-	default:
 	}
 	// An interrupt or a request to terminate is the person leaving too.
 	ended := model.run.state.Final()
