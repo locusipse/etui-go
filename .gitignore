@@ -1,0 +1,14 @@
+# Editors and operating systems. Each language adds its build outputs below.
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+
+# Local settings an agent or person keeps for this clone only.
+.claude/settings.local.json
+
+# Go
+/bin/
+/dist/
+*.test
