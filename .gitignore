@@ -12,3 +12,6 @@
 /bin/
 /dist/
 *.test
+
+# Coverage profiles
+*.out
