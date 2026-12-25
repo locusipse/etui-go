@@ -1,10 +1,11 @@
-// Package etui holds the look of a set of terminal interfaces and one screen,
-// the run screen: it follows one run, shows its progress and asks the person
-// when the run needs an answer.
+// Package etui holds the look of a set of terminal interfaces and two screens:
+// the run screen, which follows one run, shows its progress and asks the person
+// when the run needs an answer, and the browser screen, which shows trees of
+// items and lets the person act on them.
 //
-// The program that uses the package gives [Run] a [Source]: the events of one
-// run and a way to send an answer. The package knows nothing about what the run
-// does.
+// The program that uses the package gives [Run] a [Source], the events of one
+// run and a way to send an answer, or gives [Browse] a [BrowseSource]. The
+// package knows nothing about what either one shows.
 //
 // # Events
 //
@@ -50,9 +51,59 @@
 // by indented blocks for a prompt, a result and an error. It reads no input:
 // [Options.AnswerHint] says how to answer from the command line.
 //
+// # The browser screen
+//
+// Browse needs a terminal at both ends and TERM other than "dumb". Otherwise it
+// reads and writes nothing and returns [ErrNoTerminal], and the program prints
+// its own plain output.
+//
+// A source gives views, shown as tabs, and each view is a tree of [Item]; the
+// children of a branch are asked for when it is opened, and the detail of an
+// item when it is selected. Loads run beside the drawing. A detail that arrives
+// after the selection has moved is dropped, and closing a branch cancels its
+// load. An error is shown in place of what failed, and "r" tries again.
+//
+// Up, down, pgup, pgdn, home and end move; right opens a branch and left
+// closes it or goes to the parent. Enter moves to the detail, to scroll it,
+// and Esc goes back. Tab and Shift-Tab change the view. "/" filters the loaded
+// items by title and status; Enter keeps the filter and the selected match,
+// and Esc while typing gives the filter up. Right on a found branch with nothing
+// found below it ends the filter and opens the branch. "r" refreshes: the selection, the
+// open branches and the scroll are kept by item ID. When the row of the
+// selected item goes, the nearest is selected, and the item again if its row
+// comes back before the person does anything else. "?" shows the keys, and q
+// or Ctrl-C leaves; while the filter is typed only Ctrl-C does.
+//
+// The list and the detail are side by side from 80 columns, and one at a time
+// below. A window under 20 columns or 6 lines takes no key but q and Ctrl-C.
+//
+// # Actions
+//
+// An [Action] belongs to an item or to the whole screen. It runs a function
+// beside the drawing and shows its one line, or takes the terminal for another
+// program, or for Run or Browse. The screen is refreshed after either. One
+// action runs at a time, and leaving cancels it.
+//
+// An action with [Action.Confirm] shows that text first and runs on "y". As for
+// an approval, the end of the text must have been on the screen, "y" counts
+// after half a second with no key, Enter does nothing, and any key other than
+// the scroll keys takes the action back. A window too small to show the text
+// says so, and those keys take the action back there too.
+//
+// A known limit of Bubble Tea: a terminal resized during a handover makes its
+// resize listener and the restoring of the terminal use the same fields at
+// once, which the race detector reports.
+//
+// # Widths
+//
+// Terminals count joined emoji and some combining text in two ways. Both screens
+// count each character the wider way, so that nothing is cut off; where the
+// terminal counts the narrower way such a line ends early.
+//
 // # Untrusted text
 //
-// Text that comes from a run is untrusted: Run never writes its control
+// Text that comes from a source is untrusted: neither screen writes its control
 // characters, escape sequences or text direction overrides to the output.
 // [Outcome.Result] and [Outcome.Error] are returned as the source gave them.
+// The error of [Browse] for a panic in the source is cleaned.
 package etui

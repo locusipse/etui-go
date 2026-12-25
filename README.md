@@ -1,16 +1,17 @@
 # etui-go
 
-A Go module for terminal interfaces: a shared look and one screen, the run
-screen. The run screen follows a long-running run, shows its progress and asks
-the person when the run needs an answer. The module knows nothing about what a
-run does: the program that uses it supplies the events and takes the answers.
+A Go module for terminal interfaces: a shared look and two screens. The run
+screen follows a long-running run, shows its progress and asks the person when
+the run needs an answer. The browser screen shows trees of items with their
+detail and lets the person act on them. The module knows nothing about what
+either shows: the program that uses it supplies it and takes what comes back.
 
 ## Status
 
-Status (2026-12-23): the run screen and its plain output are built. There is no
-tagged release and the API may change. It builds for macOS and Linux on ARM64
-and x86-64; the tests that use a pseudo-terminal have been run on macOS only.
-Nothing else is built: no other screen and no command.
+Status (2026-12-24): the run screen, its plain output and the browser screen
+are built. There is no tagged release and the API may change. It builds for
+macOS and Linux on ARM64 and x86-64; the tests that use a pseudo-terminal have
+been run on macOS only. No command is built.
 
 ## Getting started
 
@@ -52,6 +53,35 @@ prints plain lines and reads no input. `NO_COLOR` turns colour off.
 
 `Result` and `Error` of the outcome are untrusted text: clean them before
 printing them.
+
+## The browser screen
+
+Implement `etui.BrowseSource` (`Index`, `Items`, `Detail`), then call
+`etui.Browse`:
+
+```go
+err := etui.Browse(ctx, src, etui.BrowseOptions{Title: "My things"})
+if errors.Is(err, etui.ErrNoTerminal) {
+	return printPlain(ctx, src) // your own output
+}
+```
+
+[browse_example_test.go](browse_example_test.go) is a whole program's worth
+of it.
+
+| Key | Effect |
+|---|---|
+| up, down, pgup, pgdn, home, end | move, or scroll the detail |
+| right, left | open a branch; close it or go to the parent |
+| Enter, Esc | move to the detail and back |
+| Tab, Shift-Tab | next, previous view |
+| `/` | filter the loaded items; Enter keeps the filter, Esc gives it up |
+| `r` | refresh, or try again after an error |
+| `?` | help |
+| `q`, Ctrl-C | leave (while typing a filter, Ctrl-C only) |
+
+Actions have the keys your source gives them. One that asks to be confirmed
+runs on `y`, once its text has been read to the end.
 
 ## Documentation
 

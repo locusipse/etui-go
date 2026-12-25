@@ -3,6 +3,7 @@
 package text
 
 import (
+	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -58,14 +59,19 @@ func Wrap(s string, width int) []string {
 	var out []string
 	for line := range strings.SplitSeq(s, "\n") {
 		for part := range strings.SplitSeq(ansi.Wrap(line, width, ""), "\n") {
-			// A wide character may leave a line one cell too long.
-			for ansi.StringWidth(part) > width {
-				head := ansi.Truncate(part, width, "")
-				if head == "" || !strings.HasPrefix(part, head) {
+			// ansi.Wrap counts by grapheme cluster, and a wide character may
+			// also leave a line one cell too long.
+			for Width(part) > width {
+				n := fit(part, width)
+				if n <= 0 || n >= len(part) {
 					break
 				}
-				out = append(out, head)
-				part = part[len(head):]
+				next := n
+				if i := strings.LastIndexByte(part[:n], ' '); part[n] != ' ' && i > 0 && strings.TrimSpace(part[:i]) != "" {
+					n, next = i, i+1
+				}
+				out = append(out, part[:n])
+				part = part[next:]
 			}
 			out = append(out, part)
 		}
@@ -73,10 +79,19 @@ func Wrap(s string, width int) []string {
 	return out
 }
 
-// Hard breaks clean text of one line at exactly width cells, keeping every
-// space: what a field being typed into needs.
+// Hard breaks clean text of one line at width cells, keeping every space: what
+// a field being typed into needs.
 func Hard(s string, width int) []string {
-	return strings.Split(ansi.Hardwrap(s, max(width, 2), true), "\n")
+	width = max(width, 2)
+	var out []string
+	for {
+		n := fit(s, width)
+		if n <= 0 || n >= len(s) {
+			return append(out, s)
+		}
+		out = append(out, s[:n])
+		s = s[n:]
+	}
 }
 
 // Cut shortens a line to at most width cells, ending it in "..." when there is
@@ -85,12 +100,75 @@ func Cut(s string, width int) string {
 	if width <= 0 {
 		return ""
 	}
+	if Width(s) <= width {
+		return s
+	}
 	tail := "..."
 	if width <= len(tail) {
 		tail = ""
 	}
-	return ansi.Truncate(s, width, tail)
+	// ansi.Truncate keeps escape sequences but counts by grapheme cluster: the
+	// longest of its cuts that also fits the other way is taken.
+	n := sort.Search(width+1, func(n int) bool { return Width(ansi.Truncate(s, n, tail)) > width })
+	if n == 0 {
+		return ""
+	}
+	return ansi.Truncate(s, n-1, tail)
 }
 
-// Width returns the number of cells s takes.
-func Width(s string) int { return ansi.StringWidth(s) }
+// Width returns the most cells s can take. A terminal counts by grapheme
+// cluster or, without mode 2027, by code point, and the two differ for joined
+// emoji and some combining text. Each cluster counts as the larger, so that a
+// line measured here is not cut either way.
+func Width(s string) int {
+	if !strings.ContainsFunc(s, func(r rune) bool { return r < ' ' || r > '~' }) {
+		return len(s)
+	}
+	s = ansi.Strip(s)
+	total := 0
+	for s != "" {
+		cluster, w := cluster(s)
+		total += w
+		s = s[len(cluster):]
+	}
+	return total
+}
+
+// cluster returns the first grapheme cluster of plain text and its cells.
+func cluster(s string) (string, int) {
+	c, w := ansi.FirstGraphemeCluster(s, ansi.GraphemeWidth)
+	if c == "" { // never loop on what is not taken for a cluster
+		_, size := utf8.DecodeRuneInString(s)
+		c = s[:size]
+	}
+	return c, max(w, ansi.StringWidthWc(c))
+}
+
+// fit returns how many bytes of plain text fit in width cells. A cluster wider
+// than the whole width is broken between its code points.
+func fit(s string, width int) int {
+	used, n := 0, 0
+	for n < len(s) {
+		c, w := cluster(s[n:])
+		if w <= width {
+			if used+w > width {
+				break
+			}
+			used += w
+			n += len(c)
+			continue
+		}
+		for _, r := range c {
+			rw := ansi.StringWidthWc(string(r))
+			if r == '\ufe0f' { // makes the character before it wide
+				rw = 1
+			}
+			if used+rw > width {
+				return n
+			}
+			used += rw
+			n += utf8.RuneLen(r)
+		}
+	}
+	return n
+}

@@ -3,6 +3,8 @@ package text
 import (
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestClean(t *testing.T) {
@@ -82,4 +84,55 @@ func TestHardKeepsEveryCharacter(t *testing.T) {
 			t.Errorf("width %d: %q", width, got)
 		}
 	}
+}
+
+// widest is the width of a line by whichever way a terminal counts more.
+func widest(s string) int { return max(ansi.StringWidth(s), ansi.StringWidthWc(s)) }
+
+// Joined emoji take more cells for a terminal without mode 2027 than their
+// clusters do. Nothing may be cut off there.
+func TestWidthsHoldForBothWaysOfCounting(t *testing.T) {
+	const family = "\U0001F468\u200d\U0001F469\u200d\U0001F467"
+	for _, in := range []string{
+		"Remove the folder " + family + " " + family + " of the family, except NOTHING. Go.",
+		strings.Repeat(family, 20) + " and more",
+		strings.Repeat("\U0001F468\u200d", 40) + "one cluster",
+		"\u2764\ufe0f 1\ufe0f\u20e3 e\u0301 \u0938\u094d\u0924\u0947 \U0001F1EF\U0001F1F5",
+	} {
+		strip := func(s string) string { return strings.ReplaceAll(s, " ", "") }
+		for width := 2; width < 60; width++ {
+			for name, lines := range map[string][]string{"Wrap": Wrap(in, width), "Hard": Hard(in, width)} {
+				for _, l := range lines {
+					if widest(l) > width {
+						t.Errorf("%s(%q, %d): %q takes %d", name, in, width, l, widest(l))
+					}
+				}
+				if got := strip(strings.Join(lines, "")); got != strip(in) {
+					t.Errorf("%s(%q, %d) lost text: %q", name, in, width, got)
+				}
+			}
+			for _, s := range []string{in, "\x1b[1m" + in + "\x1b[m"} {
+				if got := Cut(s, width); widest(got) > width {
+					t.Errorf("Cut(%q, %d) = %q takes %d", s, width, got, widest(got))
+				}
+			}
+		}
+	}
+}
+
+func FuzzWidths(f *testing.F) {
+	f.Add("\U0001F468\u200d\U0001F469 a\u2764\ufe0f", 3)
+	f.Add("plain words and \u4e16\u754c", 7)
+	f.Fuzz(func(t *testing.T, in string, width int) {
+		width = 2 + max(width%100, -(width%100))
+		in = Line(in)
+		for _, l := range append(Wrap(in, width), append(Hard(in, width), Cut(in, width))...) {
+			if widest(l) > width {
+				t.Errorf("width %d: %q takes %d", width, l, widest(l))
+			}
+		}
+		if got := strings.Join(Hard(in, width), ""); got != in {
+			t.Errorf("width %d: %q", width, got)
+		}
+	})
 }

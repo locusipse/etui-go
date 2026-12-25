@@ -4,10 +4,10 @@ Guidance for agents working in etui-go.
 
 ## What this repository is
 
-A Go module for terminal interfaces: one look and a run screen that follows a
-long-running run and asks the person when it needs an answer. It knows nothing
-about what a run does: the program that uses it gives a source of run events
-and a place to send answers. The repository is public, so it names
+A Go module for terminal interfaces: one look, a run screen that follows a
+long-running run and asks the person when it needs an answer, and a browser
+screen for trees of items and actions on them. It knows nothing about what
+either shows: the program that uses it gives a source. The repository is public, so it names
 no private repository, plan or internal ID.
 
 ## Context routing
@@ -16,14 +16,18 @@ no private repository, plan or internal ID.
 |---|---|
 | What the module is, its status and keys | [README.md](README.md) |
 | The behaviour: events, prompts, both output modes | [doc.go](doc.go) |
-| The API: `Source`, `Event`, `Prompt`, `Run` | [source.go](source.go), [run.go](run.go) |
+| The run screen's API: `Source`, `Event`, `Prompt`, `Run` | [source.go](source.go), [run.go](run.go) |
 | Following and reconnecting, what is kept of a run | [follow.go](follow.go), [progress.go](progress.go) |
 | The plain output | [plain.go](plain.go) |
-| The screen: state and keys, drawing, the text field | [screen.go](screen.go), [view.go](view.go), [editor.go](editor.go) |
+| The run screen: state and keys, drawing, the text field | [screen.go](screen.go), [view.go](view.go), [editor.go](editor.go) |
+| The browser screen's API: `Browse`, `BrowseSource`, `Item`, `Action` | [browse.go](browse.go) |
+| The browser screen: state and keys, loading and rows, drawing | [browser.go](browser.go), [tree.go](tree.go), [browseview.go](browseview.go) |
+| What both screens use: the wait for keys, scrolled text, goroutines | [shared.go](shared.go) |
 | Untrusted text, wrapping and cutting | [internal/text](internal/text/) |
 | The shared look | [internal/look](internal/look/) |
-| The runnable example | [example_test.go](example_test.go) |
-| Tests through a pseudo-terminal | [run_pty_test.go](run_pty_test.go) |
+| The runnable examples | [example_test.go](example_test.go), [browse_example_test.go](browse_example_test.go) |
+| Tests of the browser's state, keys and widths | [browse_test.go](browse_test.go) |
+| Tests through a pseudo-terminal | [run_pty_test.go](run_pty_test.go), [browse_pty_test.go](browse_pty_test.go) |
 | Building, testing, dependencies, pull requests | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | What changed | [CHANGELOG.md](CHANGELOG.md) |
 | The licence (MIT) | [LICENSE](LICENSE) |
@@ -34,8 +38,8 @@ Register every new top-level document in this table.
 
 ## Rules
 
-- Text from a run goes through `internal/text` before it is written.
-- No key alone, Enter included, may send an approval.
+- Text from a source goes through `internal/text` before it is written.
+- No key alone, Enter included, may send an approval or confirm an action.
 - Third-party code is in `vendor/` and is never edited.
 - No workflow with a push, pull request or tag trigger.
 
