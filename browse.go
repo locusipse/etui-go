@@ -74,7 +74,8 @@ type Action struct {
 	// Handover does the action with the terminal: the screen is put away and
 	// in and out are the terminal in its usual mode, for another program, or
 	// for [Run] or [Browse]. The screen is drawn again when it returns. It
-	// must return soon after ctx is cancelled.
+	// must return soon after ctx is cancelled. A Ctrl-C while it has the
+	// terminal does not end the screen.
 	Handover func(ctx context.Context, in, out *os.File) error
 }
 
@@ -148,6 +149,7 @@ func runBrowser(ctx context.Context, src BrowseSource, opts BrowseOptions, in, o
 	t := newTasks(cancel)
 
 	model := newBrowser(ctx, src, opts)
+	sigs := &signals{clock: opts.clock}
 	var program *tea.Program
 	// Called by the model, which the program calls: program is set by then.
 	model.start = func(job func() tea.Msg) {
@@ -168,10 +170,17 @@ func runBrowser(ctx context.Context, src BrowseSource, opts BrowseOptions, in, o
 			}
 			return nil
 		}}
-		return tea.Exec(h, func(err error) tea.Msg { return handedMsg{err} })
+		sigs.handOver()
+		return tea.Exec(h, func(err error) tea.Msg {
+			// The terminal is the screen's again.
+			sigs.takeBack()
+			return handedMsg{err}
+		})
 	}
 	program = tea.NewProgram(model,
-		tea.WithContext(ctx), tea.WithInput(opts.In), tea.WithOutput(opts.Out))
+		tea.WithContext(ctx), tea.WithInput(opts.In), tea.WithOutput(opts.Out),
+		tea.WithoutSignalHandler())
+	defer sigs.listen(ctx, t, program)()
 	t.tick(ctx, opts.clock, program)
 
 	err, cancelled, perr := t.drive(ctx, program)

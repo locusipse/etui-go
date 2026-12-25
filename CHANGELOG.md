@@ -19,3 +19,5 @@ All notable changes to etui-go are recorded here. The format is based on
 
 - Lines with joined emoji or combining text are no longer cut off by a terminal
   that counts them by code point, on either screen.
+- Ctrl-C in a program that an action's `Handover` runs no longer ends the
+  browser screen when the interrupt is noticed only after that program ended.

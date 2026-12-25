@@ -7,9 +7,11 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"os/signal"
 	"runtime"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -174,6 +176,61 @@ func TestTerminalBrowseHandover(t *testing.T) {
 				t.Error(err)
 			}
 		})
+	}
+}
+
+// keepSignal keeps a signal from ending the test when nothing else takes it.
+func keepSignal(t *testing.T, sig os.Signal) {
+	caught := make(chan os.Signal, 8)
+	signal.Notify(caught, sig)
+	t.Cleanup(func() { signal.Stop(caught) })
+}
+
+func TestTerminalBrowseSignalLeaves(t *testing.T) {
+	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
+		t.Run(sig.String(), func(t *testing.T) {
+			keepSignal(t, sig)
+			p := newTerminal(t)
+			done := p.browse(context.Background(), newShelf())
+			p.waitFor("about apples")
+			if err := syscall.Kill(os.Getpid(), sig); err != nil {
+				t.Fatal(err)
+			}
+			if err, _ := p.finishBrowse(done); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// Ctrl-C in a program that has the terminal also interrupts this process, which
+// may notice only once the program has ended.
+func TestTerminalBrowseInterruptOfAHandover(t *testing.T) {
+	keepSignal(t, syscall.SIGINT)
+	p := newTerminal(t)
+	src := newShelf()
+	src.index.Actions = []Action{{Key: "o", Label: "open", Handover: func(_ context.Context, _, out *os.File) error {
+		_, _ = out.WriteString("from-inside")
+		return syscall.Kill(os.Getpid(), syscall.SIGINT)
+	}}}
+	done := p.browse(context.Background(), src)
+	p.waitFor("about apples")
+	for range 5 {
+		p.press("o")
+		p.waitAfter("from-inside", "about apples")
+		time.Sleep(armDelay + 100*time.Millisecond)
+	}
+	select {
+	case r := <-done:
+		t.Fatalf("the screen ended: %v", r.err)
+	default:
+	}
+	p.press("q")
+	if err, _ := p.finishBrowse(done); err != nil {
+		t.Error(err)
+	}
+	if n := strings.Count(p.output(), "from-inside"); n != 5 {
+		t.Errorf("%d handovers, want 5", n)
 	}
 }
 
