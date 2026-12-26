@@ -22,6 +22,7 @@ no private repository, plan or internal ID.
 | The run screen: state and keys, drawing, the text field | [screen.go](screen.go), [view.go](view.go), [editor.go](editor.go) |
 | The browser screen's API: `Browse`, `BrowseSource`, `Item`, `Action` | [browse.go](browse.go) |
 | The browser screen: state and keys, loading and rows, drawing | [browser.go](browser.go), [tree.go](tree.go), [browseview.go](browseview.go) |
+| Signals of a screen that hands its terminal over | [signals.go](signals.go) |
 | What both screens use: the wait for keys, scrolled text, goroutines | [shared.go](shared.go) |
 | Untrusted text, wrapping and cutting | [internal/text](internal/text/) |
 | The shared look | [internal/look](internal/look/) |
