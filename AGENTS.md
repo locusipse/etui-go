@@ -26,6 +26,8 @@ no private repository, plan or internal ID.
 | What both screens use: the wait for keys, scrolled text, goroutines | [shared.go](shared.go) |
 | Untrusted text, wrapping and cutting | [internal/text](internal/text/) |
 | The shared look | [internal/look](internal/look/) |
+| Starting with the module; what a source has to keep to | [docs/quickstart.md](docs/quickstart.md), [docs/guides/](docs/guides/README.md) |
+| Whole example programs | [examples/run](examples/run/main.go), [examples/browse](examples/browse/main.go) |
 | The runnable examples | [example_test.go](example_test.go), [browse_example_test.go](browse_example_test.go) |
 | Tests of the browser's state, keys and widths | [browse_test.go](browse_test.go) |
 | Tests through a pseudo-terminal | [run_pty_test.go](run_pty_test.go), [browse_pty_test.go](browse_pty_test.go) |

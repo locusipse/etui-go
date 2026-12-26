@@ -14,6 +14,7 @@ All notable changes to etui-go are recorded here. The format is based on
   `View`, `Item`, `Tone`, `Action` and `ErrNoTerminal`. It shows views of
   trees of items with their detail, filters and refreshes them, and runs the
   actions the source gives.
+- A quickstart, a guide to each screen, and two example programs in `examples/`.
 
 ### Fixed
 

@@ -11,7 +11,8 @@ either shows: the program that uses it supplies it and takes what comes back.
 Status (2026-12-24): the run screen, its plain output and the browser screen
 are built. There is no tagged release and the API may change. It builds for
 macOS and Linux on ARM64 and x86-64; the tests that use a pseudo-terminal have
-been run on macOS only. No command is built.
+been run on macOS only. The programs in [examples/](examples/) are to try the
+screens; no command is released.
 
 ## Getting started
 
@@ -87,6 +88,8 @@ runs on `y`, once its text has been read to the end.
 
 | Document | What it covers |
 |---|---|
+| [Quickstart](docs/quickstart.md) | Both screens on made-up data, then your own |
+| [Guides](docs/guides/README.md) | What a source of each screen has to keep to |
 | `go doc github.com/locusipse/etui-go` | Events, prompts, keys and both output modes |
 | [Changelog](CHANGELOG.md) | What changed |
 | [Contributing](CONTRIBUTING.md) | How to build, check and contribute |
